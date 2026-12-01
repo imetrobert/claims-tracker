@@ -1,0 +1,14 @@
+# History and decisions (for free Claude)
+
+Read this only to learn WHY something is the way it is, or before reversing a decision. The current rules and recipes are in `CLAUDE.md` and `docs/common-edits.md`; always open the real file before editing. Condensed on 2026-12-01 from Robert's working notes. This repo is public, so no personal, financial or account details are kept here. When a significant change is made, add one dated line at the end.
+
+## What this is
+tax.imetrobert.com (repo claims-tracker): private ledger of family dental and health insurance claims for the accountant's tax submission. One index.html, no build. Tabs: upload, claims, summary. Receipts and claim forms are read by Gemini vision, called only through the Supabase Edge Function `claims-extract` (secret CLAIMS_GEMINI_API_KEY); no secret in index.html. Access via has_app_access('claims-tracker').
+
+## Decisions and why
+- Per-person claim lines with amounts not covered by insurance, CSV and PDF exports showing how totals were derived, history kept across tax years.
+- Duplicate rule: same person, same amount submitted, same service date; the zero-benefit row is flagged "suspected duplicate" for the user's confirmation. Rows can be marked Duplicate or Excluded and stay visible for audit but leave the totals. Detection is detectSuspectedDuplicates.
+- More than one insurer is supported (insurer-select plus a hint in buildExtractionPrompt).
+- Historical data was imported from line items, not from stale summary tables.
+- iOS Safari fix: login fields are inside a real form with preventDefault (the Go key otherwise reloaded the page). Gemini model names change; set the model in supabase/functions/claims-extract/index.ts then run Deploy Supabase function.
+- No analytics, no third-party scripts, no Dependabot, no keep-alive on purpose. Financial and health data: keep it that way.
