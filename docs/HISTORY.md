@@ -12,3 +12,6 @@ tax.imetrobert.com (repo claims-tracker): private ledger of family dental and he
 - Historical data was imported from line items, not from stale summary tables.
 - iOS Safari fix: login fields are inside a real form with preventDefault (the Go key otherwise reloaded the page). Gemini model names change; set the model in supabase/functions/claims-extract/index.ts then run Deploy Supabase function.
 - No analytics, no third-party scripts, no Dependabot, no keep-alive on purpose. Financial and health data: keep it that way.
+
+## 2026-12-02: change-file robot
+- Fixes from free Claude now arrive as change files pasted into changes/ (guide: docs/CHANGE-FILES.md in aiwithrobert-root). .github/workflows/apply-changes.yml calls the shared robot, which runs this repo's checks and restarts its build/deploy workflows. Robert never hand-edits code on the iPhone.
