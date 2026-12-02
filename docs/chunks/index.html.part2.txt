@@ -1,0 +1,210 @@
+[index.html lines 562-770; generated piece, edit index.html itself]
+
+  if (rows.length===0){
+    document.getElementById('claims-table').innerHTML = `<p class="muted">No claims match these filters yet.</p>`;
+    return;
+  }
+  let html = `<table><tr>
+    <th class="sortable" onclick="setClaimsSort('person')">Name${sortArrow('person')}</th>
+    <th class="sortable" onclick="setClaimsSort('service')">Service${sortArrow('service')}</th>
+    <th class="sortable" onclick="setClaimsSort('service_date')">Date${sortArrow('service_date')}</th>
+    <th class="num sortable" onclick="setClaimsSort('amount_submitted')">Sub.${sortArrow('amount_submitted')}</th>
+    <th class="num sortable" onclick="setClaimsSort('amount_paid')">Paid${sortArrow('amount_paid')}</th>
+    <th class="num sortable" onclick="setClaimsSort('not_covered')">Not cov.${sortArrow('not_covered')}</th>
+    <th class="sortable" onclick="setClaimsSort('status')">Status${sortArrow('status')}</th>
+    <th></th>
+  </tr>`;
+  rows.forEach(c=>{
+    const notCovered = Number(c.amount_submitted) - Number(c.amount_paid);
+    const rowClass = c.status==='duplicate' ? 'duplicate' : (c.status==='excluded' ? 'excluded' : '');
+    html += `<tr class="${rowClass}">
+      <td>${c.person}</td>
+      <td>${c.service}</td>
+      <td>${c.service_date}</td>
+      <td class="num">$${Number(c.amount_submitted).toFixed(2)}</td>
+      <td class="num">$${Number(c.amount_paid).toFixed(2)}</td>
+      <td class="num">$${notCovered.toFixed(2)}</td>
+      <td><span class="tag ${c.flag_status==='suspected'?'suspected':c.status}">${c.flag_status==='suspected'?'check flag':c.status}</span></td>
+      <td>${rowActions(c)}</td>
+    </tr>`;
+  });
+  html += `</table>`;
+  document.getElementById('claims-table').innerHTML = html;
+}
+
+function rowActions(c){
+  if (c.status==='active'){
+    return `<button class="btn small secondary" onclick="setStatus('${c.id}','duplicate')">Dup</button>
+            <button class="btn small secondary" onclick="setStatus('${c.id}','excluded')">Excl.</button>`;
+  }
+  return `<button class="btn small secondary" onclick="setStatus('${c.id}','active')">Restore</button>`;
+}
+
+async function setStatus(id, status){
+  await sb.from('claims').update({ status }).eq('id', id);
+  await loadClaims();
+  renderClaims();
+}
+
+async function resolveFlag(id, resolution){
+  const updates = { flag_status: resolution };
+  if (resolution==='confirmed_duplicate') updates.status = 'duplicate';
+  await sb.from('claims').update(updates).eq('id', id);
+  await loadClaims();
+  renderClaims();
+}
+
+// ---------- SUMMARY ----------
+function renderSummary(){
+  const year = document.getElementById('summary-year').value;
+  const rows = allClaims.filter(c=>c.status==='active' && (year==='all' || String(c.tax_year)===year));
+  const byPerson = {};
+  rows.forEach(c=>{
+    const notCovered = Number(c.amount_submitted) - Number(c.amount_paid);
+    byPerson[c.person] = (byPerson[c.person]||0) + notCovered;
+  });
+  const people = Object.keys(byPerson).sort();
+  const grandTotal = Object.values(byPerson).reduce((a,b)=>a+b,0);
+  let html = '';
+  if (people.length===0){
+    html = `<p class="muted">No active claims for this selection.</p>`;
+  } else {
+    people.forEach(p=>{
+      html += `<div class="summary-row"><span class="name">${p}</span><span class="amt">$${byPerson[p].toFixed(2)}</span></div>`;
+    });
+    html += `<div class="total-line"><span>Total</span><span class="amt">$${grandTotal.toFixed(2)}</span></div>`;
+  }
+  document.getElementById('summary-body').innerHTML = html;
+}
+
+// ---------- SUMMARY EXPORT ----------
+function summaryExportRows(year){
+  return allClaims
+    .filter(c=>c.status==='active' && (year==='all' || String(c.tax_year)===year))
+    .slice()
+    .sort((a,b)=> a.person===b.person ? a.service_date.localeCompare(b.service_date) : a.person.localeCompare(b.person));
+}
+
+function summaryTotals(rows){
+  const byPerson = {};
+  rows.forEach(c=>{
+    const notCovered = Number(c.amount_submitted) - Number(c.amount_paid);
+    byPerson[c.person] = (byPerson[c.person]||0) + notCovered;
+  });
+  const people = Object.keys(byPerson).sort();
+  const grandTotal = Object.values(byPerson).reduce((a,b)=>a+b,0);
+  return { byPerson, people, grandTotal };
+}
+
+function exportSummaryCSV(){
+  const year = document.getElementById('summary-year').value;
+  const yearLabel = year==='all' ? 'All years' : year;
+  const rows = summaryExportRows(year);
+  const { byPerson, people, grandTotal } = summaryTotals(rows);
+
+  const lines = [];
+  lines.push(csvEsc(`Family Claims Summary — ${yearLabel}`));
+  lines.push('');
+  lines.push('Person,Not Covered Total');
+  people.forEach(p=> lines.push(`${csvEsc(p)},${byPerson[p].toFixed(2)}`));
+  lines.push(`Total,${grandTotal.toFixed(2)}`);
+  lines.push('');
+  lines.push('Transactions (active claims only)');
+  lines.push(['Person','Service','Service Date','Amount Submitted','Amount Paid','Not Covered','Insurer'].join(','));
+  rows.forEach(c=>{
+    const notCovered = (Number(c.amount_submitted) - Number(c.amount_paid)).toFixed(2);
+    lines.push([
+      csvEsc(c.person), csvEsc(c.service), c.service_date,
+      Number(c.amount_submitted).toFixed(2), Number(c.amount_paid).toFixed(2), notCovered,
+      csvEsc(c.insurer||'')
+    ].join(','));
+  });
+  lines.push('');
+  lines.push(`,,,,,${grandTotal.toFixed(2)},`);
+
+  const blob = new Blob([lines.join('\n')], { type:'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `family-claims-summary-${year==='all'?'all-years':year}.csv`;
+  a.click();
+}
+
+function exportSummaryPDF(){
+  const year = document.getElementById('summary-year').value;
+  const yearLabel = year==='all' ? 'All years' : year;
+  const rows = summaryExportRows(year);
+  const { byPerson, people, grandTotal } = summaryTotals(rows);
+
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+
+  doc.setFontSize(16);
+  doc.text('Family Claims Summary', 14, 18);
+  doc.setFontSize(11);
+  doc.text(`Year: ${yearLabel}`, 14, 26);
+
+  doc.autoTable({
+    startY: 32,
+    head: [['Person', 'Not Covered Total']],
+    body: people.map(p=>[p, `$${byPerson[p].toFixed(2)}`]),
+    foot: [['Total', `$${grandTotal.toFixed(2)}`]],
+    styles: { fontSize: 9 },
+    headStyles: { fillColor: [35,59,61] },
+    footStyles: { fillColor: [35,59,61] },
+  });
+
+  const afterSummaryY = doc.lastAutoTable.finalY + 10;
+  doc.setFontSize(13);
+  doc.text('Transactions (active claims only)', 14, afterSummaryY);
+
+  doc.autoTable({
+    startY: afterSummaryY + 4,
+    head: [['Person','Service','Date','Submitted','Paid','Not Covered','Insurer']],
+    body: rows.map(c=>{
+      const notCovered = Number(c.amount_submitted) - Number(c.amount_paid);
+      return [
+        c.person, c.service, c.service_date,
+        `$${Number(c.amount_submitted).toFixed(2)}`,
+        `$${Number(c.amount_paid).toFixed(2)}`,
+        `$${notCovered.toFixed(2)}`,
+        c.insurer||''
+      ];
+    }),
+    foot: [['', '', '', '', 'Total', `$${grandTotal.toFixed(2)}`, '']],
+    styles: { fontSize: 8 },
+    headStyles: { fillColor: [35,59,61] },
+    footStyles: { fillColor: [35,59,61] },
+  });
+
+  doc.save(`family-claims-summary-${year==='all'?'all-years':year}.pdf`);
+}
+
+// ---------- CSV EXPORT ----------
+function exportCSV(){
+  const rows = filteredClaims();
+  const header = ['Person','Service','Service Date','Tax Year','Amount Submitted','Amount Paid','Not Covered','Status','Flag','Insurer'];
+  const lines = [header.join(',')];
+  rows.forEach(c=>{
+    const notCovered = (Number(c.amount_submitted) - Number(c.amount_paid)).toFixed(2);
+    lines.push([
+      csvEsc(c.person), csvEsc(c.service), c.service_date, c.tax_year,
+      Number(c.amount_submitted).toFixed(2), Number(c.amount_paid).toFixed(2), notCovered,
+      c.status, c.flag_status||'', csvEsc(c.insurer||'')
+    ].join(','));
+  });
+  const blob = new Blob([lines.join('\n')], { type:'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `claims-export-${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+}
+
+function csvEsc(v){
+  if (v==null) return '';
+  const s = String(v);
+  return /[,"\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s;
+}
+function escAttr(s){ return String(s||'').replace(/"/g,'&quot;'); }
+</script>
+</body>
+</html>
