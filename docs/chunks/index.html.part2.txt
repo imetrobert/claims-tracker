@@ -1,4 +1,104 @@
-[index.html lines 562-770; generated piece, edit index.html itself]
+[index.html lines 532-840; generated piece, edit index.html itself]
+
+async function applyDuplicateGroup(i, action){
+  const g = (window._dupGroups||[])[i];
+  if (!g) return;
+  let q;
+  if (action==='remove'){
+    q = sb.from('claims').update({ status:'duplicate', flag_status:'confirmed_duplicate' }).in('id', g.remove.map(c=>c.id));
+  } else {
+    q = sb.from('claims').update({ flag_status:'rejected_not_duplicate' }).in('id', g.keep.concat(g.remove).map(c=>c.id));
+  }
+  const { error } = await q;
+  if (error){ alert('Could not save: '+error.message); return; }
+  await loadClaims();
+  renderClaims();
+}
+
+async function removeAllLikelyDuplicates(){
+  const groups = (window._dupGroups||[]).filter(g=>g.confidence==='likely');
+  const ids = groups.reduce((a,g)=>a.concat(g.remove.map(c=>c.id)),[]);
+  if (!ids.length) return;
+  const total = groups.reduce((t,g)=>t+g.impact,0);
+  if (!confirm('Mark '+ids.length+' rows as duplicates? This takes '+money(total)+' off the not-covered total. You can restore any row later.')) return;
+  const { error } = await sb.from('claims').update({ status:'duplicate', flag_status:'confirmed_duplicate' }).in('id', ids);
+  if (error){ alert('Could not save: '+error.message); return; }
+  await loadClaims();
+  renderClaims();
+}
+
+function populateFilters(){
+  const years = [...new Set(allClaims.map(c=>c.tax_year))].sort((a,b)=>b-a);
+  const persons = [...new Set(allClaims.map(c=>c.person))].sort();
+
+  const yearSel = document.getElementById('filter-year');
+  const prevYear = yearSel.value;
+  yearSel.innerHTML = `<option value="all">All years</option>` + years.map(y=>`<option value="${y}">${y}</option>`).join('');
+  if (years.includes(Number(prevYear))) yearSel.value = prevYear;
+
+  const personSel = document.getElementById('filter-person');
+  const prevPerson = personSel.value;
+  personSel.innerHTML = `<option value="all">All people</option>` + persons.map(p=>`<option value="${escAttr(p)}">${p}</option>`).join('');
+  if (persons.includes(prevPerson)) personSel.value = prevPerson;
+
+  const summaryYearSel = document.getElementById('summary-year');
+  const prevSY = summaryYearSel.value;
+  summaryYearSel.innerHTML = `<option value="all">All years</option>` + years.map(y=>`<option value="${y}">${y}</option>`).join('');
+  if (years.includes(Number(prevSY))) summaryYearSel.value = prevSY;
+}
+
+// ---------- CLAIMS TABLE ----------
+function filteredClaims(){
+  const year = document.getElementById('filter-year').value;
+  const person = document.getElementById('filter-person').value;
+  const status = document.getElementById('filter-status').value;
+  return allClaims.filter(c=>{
+    if (year!=='all' && String(c.tax_year)!==year) return false;
+    if (person!=='all' && c.person!==person) return false;
+    if (status!=='all' && c.status!==status) return false;
+    return true;
+  });
+}
+
+function setClaimsSort(key){
+  if (claimsSort.key === key){
+    claimsSort.dir = claimsSort.dir === 'asc' ? 'desc' : 'asc';
+  } else {
+    claimsSort = { key, dir: 'asc' };
+  }
+  renderClaims();
+}
+
+function claimsSortValue(c, key){
+  switch(key){
+    case 'amount_submitted': return Number(c.amount_submitted);
+    case 'amount_paid': return Number(c.amount_paid);
+    case 'not_covered': return Number(c.amount_submitted) - Number(c.amount_paid);
+    case 'status': return c.flag_status==='suspected' ? 'check flag' : c.status;
+    default: return c[key];
+  }
+}
+
+function sortClaims(rows){
+  const { key, dir } = claimsSort;
+  const mult = dir === 'asc' ? 1 : -1;
+  return rows.slice().sort((a,b)=>{
+    const av = claimsSortValue(a, key);
+    const bv = claimsSortValue(b, key);
+    if (av < bv) return -1 * mult;
+    if (av > bv) return 1 * mult;
+    return 0;
+  });
+}
+
+function sortArrow(key){
+  if (claimsSort.key !== key) return '';
+  return claimsSort.dir === 'asc' ? ' ▲' : ' ▼';
+}
+
+function renderClaims(){
+  const rows = sortClaims(filteredClaims());
+  renderDuplicateReview();
 
   if (rows.length===0){
     document.getElementById('claims-table').innerHTML = `<p class="muted">No claims match these filters yet.</p>`;

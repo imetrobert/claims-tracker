@@ -5,10 +5,10 @@ then open ONLY that piece's link. Each piece is about 25 KB. To change code, quo
 text from the piece and give the new text; Robert edits the real file in GitHub, never docs/chunks/.
 Rebuilt automatically on every push (workflow "Chunks for free Claude").
 
-## index.html (31 KB, 770 lines)
+## index.html (36 KB, 840 lines)
 
-- part 1: lines 1-561 https://raw.githubusercontent.com/imetrobert/claims-tracker/main/docs/chunks/index.html.part1.txt
-  tab-upload, tab-claims, tab-summary, CONFIGURE THESE, handleLoginSubmit, doLogin, enterApp, showTab, fileToBase64, buildExtractionPrompt, extractAll, callGeminiVision, renderReview, cancelReview, saveReviewed, loadClaims, detectSuspectedDuplicates, populateFilters, filteredClaims, setClaimsSort, claimsSortValue, sortClaims, sortArrow, renderClaims
-- part 2: lines 562-770 https://raw.githubusercontent.com/imetrobert/claims-tracker/main/docs/chunks/index.html.part2.txt
-  rowActions, setStatus, resolveFlag, renderSummary, summaryExportRows, summaryTotals, exportSummaryCSV, notCovered, exportSummaryPDF, exportCSV, csvEsc, escAttr
+- part 1: lines 1-531 https://raw.githubusercontent.com/imetrobert/claims-tracker/main/docs/chunks/index.html.part1.txt
+  tab-upload, tab-claims, tab-summary, CONFIGURE THESE, handleLoginSubmit, doLogin, enterApp, showTab, fileToBase64, buildExtractionPrompt, extractAll, callGeminiVision, renderReview, cancelReview, saveReviewed, loadClaims, dupCents, dupNorm, findDuplicateGroups, escHtml, money, renderDuplicateReview, rowLine
+- part 2: lines 532-840 https://raw.githubusercontent.com/imetrobert/claims-tracker/main/docs/chunks/index.html.part2.txt
+  applyDuplicateGroup, removeAllLikelyDuplicates, groups, populateFilters, filteredClaims, setClaimsSort, claimsSortValue, sortClaims, sortArrow, renderClaims, rowActions, setStatus, resolveFlag, renderSummary, summaryExportRows, summaryTotals, exportSummaryCSV, notCovered, exportSummaryPDF, exportCSV, csvEsc, escAttr
 
