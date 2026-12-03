@@ -1,4 +1,22 @@
-[index.html lines 532-840; generated piece, edit index.html itself]
+[index.html lines 526-852; generated piece, edit index.html itself]
+    const rowLine = (c,tag)=>`<div class="duprow ${tag}"><span class="tag ${tag==='keep'?'active':'duplicate'}">${tag==='keep'?'keep':'remove'}</span> ${escHtml(c.service)} · submitted ${money(c.amount_submitted)} · paid ${money(c.amount_paid)}${c.insurer?' · '+escHtml(c.insurer):''}</div>`;
+    html += `<div class="dupgroup">
+      <div><strong>${escHtml(g.person)}</strong> · ${escHtml(g.service_date)} · ${money(g.amount_submitted)} submitted
+        <span class="tag ${g.confidence==='likely'?'suspected':'excluded'}">${g.confidence}</span></div>
+      <div class="muted">${escHtml(g.reason)}</div>
+      ${g.keep.map(c=>rowLine(c,'keep')).join('')}${g.remove.map(c=>rowLine(c,'remove')).join('')}
+      <div class="muted">Removing takes ${money(g.impact)} off the not-covered total.</div>
+      <div class="row" style="margin-top:6px">
+        <button class="btn small warn" onclick="applyDuplicateGroup(${i},'remove')">Remove ${g.remove.length===1?'this row':g.remove.length+' rows'}</button>
+        <button class="btn small secondary" onclick="applyDuplicateGroup(${i},'keep')">Not a duplicate</button>
+      </div></div>`;
+  });
+  if (likelyRows > 1){
+    html += `<div class="row" style="margin-top:10px"><button class="btn secondary" onclick="removeAllLikelyDuplicates()">Remove all “likely” (${likelyRows} rows)</button></div>`;
+  }
+  html += `</div>`;
+  el.innerHTML = html;
+}
 
 async function applyDuplicateGroup(i, action){
   const g = (window._dupGroups||[])[i];

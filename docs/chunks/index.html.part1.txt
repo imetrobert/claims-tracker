@@ -1,4 +1,4 @@
-[index.html lines 1-531; generated piece, edit index.html itself]
+[index.html lines 1-525; generated piece, edit index.html itself]
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -270,6 +270,18 @@ async function doLogin(){
 
 async function enterApp(){
   const { data: { user } } = await sb.auth.getUser();
+  // Front-door check: the claims table already hides rows from accounts without the grant,
+  // this shows a clear message instead of an empty app (grant it on access.imetrobert.com).
+  const { data: allowed, error: accErr } = await sb.rpc('has_app_access', { app_name: 'claims-tracker' });
+  if (accErr || allowed !== true){
+    document.getElementById('login-err').textContent = accErr
+      ? 'Could not check your access right now. Check your connection and try again.'
+      : 'Signed in as ' + (user ? user.email : 'this account') + ', but it has not been given access to this app. Ask the administrator to grant it on access.imetrobert.com, or sign in with another account.';
+    await sb.auth.signOut();
+    document.getElementById('app').classList.add('hidden');
+    document.getElementById('login-screen').classList.remove('hidden');
+    return;
+  }
   document.getElementById('login-screen').classList.add('hidden');
   document.getElementById('app').classList.remove('hidden');
   document.getElementById('header-sub').textContent = user ? user.email : '';
@@ -512,21 +524,3 @@ function renderDuplicateReview(){
   let html = `<div class="card dupcard"><h2>Possible duplicates (${groups.length})</h2>
     <p class="muted" style="margin-top:0">Nothing is deleted. A removed row is marked Duplicate, greyed out and left out of your totals. You can bring it back with Restore.</p>`;
   groups.forEach((g,i)=>{
-    const rowLine = (c,tag)=>`<div class="duprow ${tag}"><span class="tag ${tag==='keep'?'active':'duplicate'}">${tag==='keep'?'keep':'remove'}</span> ${escHtml(c.service)} · submitted ${money(c.amount_submitted)} · paid ${money(c.amount_paid)}${c.insurer?' · '+escHtml(c.insurer):''}</div>`;
-    html += `<div class="dupgroup">
-      <div><strong>${escHtml(g.person)}</strong> · ${escHtml(g.service_date)} · ${money(g.amount_submitted)} submitted
-        <span class="tag ${g.confidence==='likely'?'suspected':'excluded'}">${g.confidence}</span></div>
-      <div class="muted">${escHtml(g.reason)}</div>
-      ${g.keep.map(c=>rowLine(c,'keep')).join('')}${g.remove.map(c=>rowLine(c,'remove')).join('')}
-      <div class="muted">Removing takes ${money(g.impact)} off the not-covered total.</div>
-      <div class="row" style="margin-top:6px">
-        <button class="btn small warn" onclick="applyDuplicateGroup(${i},'remove')">Remove ${g.remove.length===1?'this row':g.remove.length+' rows'}</button>
-        <button class="btn small secondary" onclick="applyDuplicateGroup(${i},'keep')">Not a duplicate</button>
-      </div></div>`;
-  });
-  if (likelyRows > 1){
-    html += `<div class="row" style="margin-top:10px"><button class="btn secondary" onclick="removeAllLikelyDuplicates()">Remove all “likely” (${likelyRows} rows)</button></div>`;
-  }
-  html += `</div>`;
-  el.innerHTML = html;
-}
