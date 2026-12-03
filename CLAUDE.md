@@ -19,7 +19,7 @@ Maintenance steps: `RUNBOOK.md`.
 - Config block near the top (`SUPABASE_URL`, anon key) · `showTab()` tabs: upload, claims, summary
 - Upload and AI extraction: `callGeminiVision()` (calls the Edge Function), `buildExtractionPrompt()`, `renderReview()`,
   `saveReviewed()`
-- Ledger: `loadClaims()`, `renderClaims()` · Summary and exports: `renderSummary()`,
+- Ledger: `loadClaims()`, `renderClaims()`, duplicate review `findDuplicateGroups()` / `renderDuplicateReview()` (check: `node scripts/check_duplicates.mjs`) · Summary and exports: `renderSummary()`,
   `exportSummaryCSV()`, `exportSummaryPDF()`, `exportCSV()`
 - Function deploy: Actions → Deploy Supabase function (manual; `deploy-function.yml`)
 - Hosting: GitHub Pages from `main`, custom domain in `CNAME`

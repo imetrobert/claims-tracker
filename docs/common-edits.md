@@ -22,9 +22,13 @@ Google retires models often; use a current Flash-Lite name. The key itself is th
 `CLAIMS_GEMINI_API_KEY` (Dashboard → Edge Functions → Secrets), changing it needs no redeploy.
 
 ## 4. Change the duplicate rule
-`detectSuspectedDuplicates()`: groups rows by person + amount_submitted + service_date; if one row
-in the group has amount_paid > 0, the zero-dollar rows are flagged `suspected` for review. You
-always make the final call with the row buttons (`setStatus`, `resolveFlag`).
+`findDuplicateGroups()` (pure function between the markers `DUP-FINDER-START` / `DUP-FINDER-END`):
+groups active rows by person + service date + amount submitted. One paid row plus $0 rows = "likely",
+the $0 rows are proposed for removal; identical rows = "likely" (entered twice); anything else =
+"possible", nothing is assumed. `renderDuplicateReview()` shows the groups on the Claims tab (it
+also appears right after you save an upload); `applyDuplicateGroup()` marks rows Duplicate (never
+deletes; Restore undoes it) or "Not a duplicate" (`flag_status` = rejected_not_duplicate, never
+proposed again). After changing the rule run `node scripts/check_duplicates.mjs`.
 
 ## 5. Change what the tax summary counts
 `renderSummary()` and `summaryTotals()` (they must match): "not covered" = amount_submitted minus

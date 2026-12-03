@@ -107,6 +107,10 @@
     padding:8px 10px; margin-bottom:6px; font-size:12.5px; color:#6b4d15;
     display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;
   }
+  .dupgroup{ border-top:1px solid #ece8dd; padding:10px 0; font-size:13px; }
+  .dupgroup:first-of-type{ border-top:none; }
+  .duprow{ margin:4px 0; }
+  .duprow.remove{ opacity:.75; }
   .summary-row{ display:flex; justify-content:space-between; padding:10px 0; border-bottom:1px solid #ece8dd; }
   .summary-row:last-child{ border-bottom:none; }
   .summary-row .name{ font-weight:600; }
@@ -206,7 +210,7 @@
           </select>
         </div>
       </div>
-      <div id="flags-area"></div>
+      <div id="dup-review"></div>
       <div class="card">
         <h2>Line items</h2>
         <div id="claims-table"></div>
@@ -438,8 +442,12 @@ async function saveReviewed(){
   if (error){ alert('Save failed: '+error.message); return; }
   cancelReview();
   await loadClaims();
-  await detectSuspectedDuplicates();
   showTab('claims');
+  const n = findDuplicateGroups(allClaims).length;
+  if (n){
+    const el = document.getElementById('dup-review');
+    if (el && el.scrollIntoView) el.scrollIntoView({behavior:'smooth', block:'start'});
+  }
 }
 
 // ---------- LOAD + DUPLICATE DETECTION ----------
@@ -450,27 +458,103 @@ async function loadClaims(){
   populateFilters();
 }
 
-async function detectSuspectedDuplicates(){
-  // Group by person + amount_submitted + service_date
+// DUP-FINDER-START (pure functions, no page access; tested by scripts/check_duplicates.mjs)
+function dupCents(x){ return Math.round(Number(x)*100); }
+function dupNorm(x){ return String(x||'').trim().toLowerCase().replace(/\s+/g,' '); }
+// Groups active rows with the same person + service date + amount submitted.
+// likely  = one row paid something and another paid $0 (remove the $0 rows), or the same record entered twice
+// possible = same person/date/amount but different service or different paid amounts (you decide; nothing pre-selected)
+function findDuplicateGroups(claims){
   const groups = {};
-  allClaims.forEach(c=>{
-    const key = c.person+'|'+c.amount_submitted+'|'+c.service_date;
+  (claims||[]).forEach(c=>{
+    if (c.status!=='active' || c.flag_status==='rejected_not_duplicate') return;
+    const key = dupNorm(c.person)+'|'+c.service_date+'|'+dupCents(c.amount_submitted);
     (groups[key] = groups[key]||[]).push(c);
   });
-  const toFlag = [];
-  Object.values(groups).forEach(group=>{
-    if (group.length < 2) return;
-    const hasPaidRow = group.some(c=>Number(c.amount_paid) > 0);
-    if (!hasPaidRow) return;
-    group.forEach(c=>{
-      if (Number(c.amount_paid)===0 && c.status==='active' && !c.flag_status){
-        toFlag.push(c.id);
-      }
-    });
+  const out = [];
+  Object.keys(groups).forEach(key=>{
+    const rows = groups[key];
+    if (rows.length < 2) return;
+    const paid = rows.filter(c=>dupCents(c.amount_paid) > 0);
+    const zero = rows.filter(c=>dupCents(c.amount_paid) === 0);
+    let keep, remove, confidence, reason;
+    if (paid.length && zero.length){
+      keep = paid; remove = zero; confidence = 'likely';
+      reason = 'Same person, date and amount submitted. One row was paid and the other shows $0 paid.';
+    } else {
+      const sorted = rows.slice().sort((x,y)=>dupCents(y.amount_paid)-dupCents(x.amount_paid));
+      keep = [sorted[0]]; remove = sorted.slice(1);
+      const same = rows.every(c=>dupNorm(c.service)===dupNorm(rows[0].service) && dupCents(c.amount_paid)===dupCents(rows[0].amount_paid));
+      confidence = same ? 'likely' : 'possible';
+      reason = same ? 'Identical rows: looks like the same claim entered twice.'
+                    : 'Same person, date and amount, but the service or amount paid differs. Could be two real visits.';
+    }
+    const impact = remove.reduce((t,c)=>t + (dupCents(c.amount_submitted)-dupCents(c.amount_paid)), 0)/100;
+    out.push({ key, person: rows[0].person, service_date: rows[0].service_date,
+               amount_submitted: Number(rows[0].amount_submitted), keep, remove, confidence, reason, impact });
   });
-  if (toFlag.length===0) return;
-  await sb.from('claims').update({ flag_status:'suspected' }).in('id', toFlag);
+  out.sort((x,y)=> (x.confidence===y.confidence ? 0 : (x.confidence==='likely' ? -1 : 1)) || y.service_date.localeCompare(x.service_date));
+  return out;
+}
+// DUP-FINDER-END
+
+function escHtml(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function money(n){ return '$'+Number(n).toFixed(2); }
+
+function renderDuplicateReview(){
+  const el = document.getElementById('dup-review');
+  if (!el) return;
+  const groups = findDuplicateGroups(allClaims);
+  window._dupGroups = groups;
+  if (!groups.length){ el.innerHTML = ''; return; }
+  const likelyRows = groups.filter(g=>g.confidence==='likely').reduce((n,g)=>n+g.remove.length,0);
+  let html = `<div class="card dupcard"><h2>Possible duplicates (${groups.length})</h2>
+    <p class="muted" style="margin-top:0">Nothing is deleted. A removed row is marked Duplicate, greyed out and left out of your totals. You can bring it back with Restore.</p>`;
+  groups.forEach((g,i)=>{
+    const rowLine = (c,tag)=>`<div class="duprow ${tag}"><span class="tag ${tag==='keep'?'active':'duplicate'}">${tag==='keep'?'keep':'remove'}</span> ${escHtml(c.service)} · submitted ${money(c.amount_submitted)} · paid ${money(c.amount_paid)}${c.insurer?' · '+escHtml(c.insurer):''}</div>`;
+    html += `<div class="dupgroup">
+      <div><strong>${escHtml(g.person)}</strong> · ${escHtml(g.service_date)} · ${money(g.amount_submitted)} submitted
+        <span class="tag ${g.confidence==='likely'?'suspected':'excluded'}">${g.confidence}</span></div>
+      <div class="muted">${escHtml(g.reason)}</div>
+      ${g.keep.map(c=>rowLine(c,'keep')).join('')}${g.remove.map(c=>rowLine(c,'remove')).join('')}
+      <div class="muted">Removing takes ${money(g.impact)} off the not-covered total.</div>
+      <div class="row" style="margin-top:6px">
+        <button class="btn small warn" onclick="applyDuplicateGroup(${i},'remove')">Remove ${g.remove.length===1?'this row':g.remove.length+' rows'}</button>
+        <button class="btn small secondary" onclick="applyDuplicateGroup(${i},'keep')">Not a duplicate</button>
+      </div></div>`;
+  });
+  if (likelyRows > 1){
+    html += `<div class="row" style="margin-top:10px"><button class="btn secondary" onclick="removeAllLikelyDuplicates()">Remove all “likely” (${likelyRows} rows)</button></div>`;
+  }
+  html += `</div>`;
+  el.innerHTML = html;
+}
+
+async function applyDuplicateGroup(i, action){
+  const g = (window._dupGroups||[])[i];
+  if (!g) return;
+  let q;
+  if (action==='remove'){
+    q = sb.from('claims').update({ status:'duplicate', flag_status:'confirmed_duplicate' }).in('id', g.remove.map(c=>c.id));
+  } else {
+    q = sb.from('claims').update({ flag_status:'rejected_not_duplicate' }).in('id', g.keep.concat(g.remove).map(c=>c.id));
+  }
+  const { error } = await q;
+  if (error){ alert('Could not save: '+error.message); return; }
   await loadClaims();
+  renderClaims();
+}
+
+async function removeAllLikelyDuplicates(){
+  const groups = (window._dupGroups||[]).filter(g=>g.confidence==='likely');
+  const ids = groups.reduce((a,g)=>a.concat(g.remove.map(c=>c.id)),[]);
+  if (!ids.length) return;
+  const total = groups.reduce((t,g)=>t+g.impact,0);
+  if (!confirm('Mark '+ids.length+' rows as duplicates? This takes '+money(total)+' off the not-covered total. You can restore any row later.')) return;
+  const { error } = await sb.from('claims').update({ status:'duplicate', flag_status:'confirmed_duplicate' }).in('id', ids);
+  if (error){ alert('Could not save: '+error.message); return; }
+  await loadClaims();
+  renderClaims();
 }
 
 function populateFilters(){
@@ -544,21 +628,7 @@ function sortArrow(key){
 
 function renderClaims(){
   const rows = sortClaims(filteredClaims());
-  // suspected duplicates bar
-  const flagged = allClaims.filter(c=>c.flag_status==='suspected');
-  const flagsArea = document.getElementById('flags-area');
-  if (flagged.length){
-    flagsArea.innerHTML = flagged.map(c=>`
-      <div class="flagbar">
-        <span>⚠ Suspected duplicate: <strong>${c.person}</strong> — ${c.service}, ${c.service_date}, $${Number(c.amount_submitted).toFixed(2)} submitted, $0 paid</span>
-        <span class="row">
-          <button class="btn small warn" onclick="resolveFlag('${c.id}','confirmed_duplicate')">Confirm duplicate</button>
-          <button class="btn small secondary" onclick="resolveFlag('${c.id}','rejected_not_duplicate')">Not a duplicate</button>
-        </span>
-      </div>`).join('');
-  } else {
-    flagsArea.innerHTML = '';
-  }
+  renderDuplicateReview();
 
   if (rows.length===0){
     document.getElementById('claims-table').innerHTML = `<p class="muted">No claims match these filters yet.</p>`;

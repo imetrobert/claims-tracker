@@ -15,3 +15,7 @@ tax.imetrobert.com (repo claims-tracker): private ledger of family dental and he
 
 ## 2026-12-02: change-file robot
 - Fixes from free Claude now arrive as change files pasted into changes/ (guide: docs/CHANGE-FILES.md in aiwithrobert-root). .github/workflows/apply-changes.yml calls the shared robot, which runs this repo's checks and restarts its build/deploy workflows. Robert never hand-edits code on the iPhone.
+
+## 2026-12-02: duplicate review after upload
+- The old rule silently flagged $0-paid rows in the database after each save. It is replaced by a review panel (Claims tab, shown right after saving an upload) that proposes duplicate groups with a reason, "likely" or "possible", and the effect on the not-covered total; the user chooses Remove or Not a duplicate per group (or removes all "likely" at once after a confirm). Why: the user wants to be asked, with final say, and wants to see which row is kept.
+- Removal only sets status = duplicate (row stays visible, greyed, restorable); nothing is deleted. "Not a duplicate" is remembered (flag_status rejected_not_duplicate). Identical rows entered twice are also caught. Test: scripts/check_duplicates.mjs, run by the change-file robot.
