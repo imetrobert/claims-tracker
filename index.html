@@ -269,6 +269,18 @@ async function doLogin(){
 
 async function enterApp(){
   const { data: { user } } = await sb.auth.getUser();
+  // Front-door check: the claims table already hides rows from accounts without the grant,
+  // this shows a clear message instead of an empty app (grant it on access.imetrobert.com).
+  const { data: allowed, error: accErr } = await sb.rpc('has_app_access', { app_name: 'claims-tracker' });
+  if (accErr || allowed !== true){
+    document.getElementById('login-err').textContent = accErr
+      ? 'Could not check your access right now. Check your connection and try again.'
+      : 'Signed in as ' + (user ? user.email : 'this account') + ', but it has not been given access to this app. Ask the administrator to grant it on access.imetrobert.com, or sign in with another account.';
+    await sb.auth.signOut();
+    document.getElementById('app').classList.add('hidden');
+    document.getElementById('login-screen').classList.remove('hidden');
+    return;
+  }
   document.getElementById('login-screen').classList.add('hidden');
   document.getElementById('app').classList.remove('hidden');
   document.getElementById('header-sub').textContent = user ? user.email : '';
