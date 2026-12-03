@@ -22,3 +22,4 @@ tax.imetrobert.com (repo claims-tracker): private ledger of family dental and he
 
 ## 2026-12-03: "no access" screen
 - An account signed in without a grant for this app used to see an empty app (the database already hid all data through has_app_access). The app now checks has_app_access on sign-in and shows a "no access" message with Sign out instead (React apps: src/components/AccessGate.jsx wrapping the signed-in routes; Claims: enterApp() in index.html). The public invoice link stays open. Found when the separate administrator login (platform admin only, no app grants) opened the ETF app empty.
+- 2026-12-03: new .github/workflows/red-log.yml: when any workflow here fails, the shared robot in aiwithrobert-root writes its error lines to docs/LAST-RED-RUN.md (free Claude reads that instead of Robert copying logs). Change files may use REPLACE ALL IN (same text in many files).
