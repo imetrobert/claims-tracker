@@ -17,5 +17,5 @@ jobs:
     uses: imetrobert/aiwithrobert-root/.github/workflows/apply-changes-reusable.yml@main
     with:
       setup: ""
-      check: ""
+      check: "node scripts/check_duplicates.mjs"
       dispatch: "chunks.yml"
