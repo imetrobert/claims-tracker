@@ -25,3 +25,5 @@ tax.imetrobert.com (repo claims-tracker): private ledger of family dental and he
 - 2026-12-03: new .github/workflows/red-log.yml: when any workflow here fails, the shared robot in aiwithrobert-root writes its error lines to docs/LAST-RED-RUN.md (free Claude reads that instead of Robert copying logs). Change files may use REPLACE ALL IN (same text in many files).
 - 2026-12-04: scripts/check_syntax.py (inline scripts of index.html must parse) added to the change-file robot's check.
 - 2026-12-04: change-file robot test run after its check was made stricter (no site change).
+- 2026-12-05: recipe "Wording, colours, labels" gives a ready REPLACE ALL block instead of "grep" (free Claude cannot run commands); tested through the robot.
+- 2026-12-05: "Clean merged branches" now also runs by itself every Sunday (same file in every repo) and never deletes restore/* branches; before, it only ran when tapped, so about 30 merged branches had piled up across the repos.

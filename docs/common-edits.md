@@ -46,7 +46,18 @@ table. Then add it in `saveReviewed()`, `renderClaims()` and the exports. The ta
 documented in the Supabase-platform- repo, `migration/schema_claims.sql`.
 
 ## 8. Wording, colours, labels
-grep the visible text in `index.html` and change it.
+Text you see on screen: ONE replace-everywhere block with the exact words as they show (no code reading needed;
+tested 2026-12-05):
+```
+@@@ REPLACE ALL IN: index.html
+@@@ FIND
+Claims Tracker
+@@@ REPLACE
+Tax Claims Tracker
+@@@ END
+```
+If the words also appear inside code you did not mean to change, use a normal FIND/REPLACE on that one line instead
+(open `docs/chunks/INDEX.md` to find the piece). Colours: the `:root` CSS variables near the top of `index.html`.
 
 ## 9. Check it works after any change
 Sign in on tax.imetrobert.com, Claims tab loads, Summary tab shows the totals, one CSV export opens.
